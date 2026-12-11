@@ -57,7 +57,7 @@
     }
     main { max-width: 760px; margin: 0 auto; padding: 0 16px; }
     header, section, footer { padding: 48px 0; }
-    header { padding-top: 72px; }
+    header { padding-top: 40px; }
     h1 { font-size: clamp(2rem, 6vw, 3rem); line-height: 1.15; margin: 0 0 16px; }
     h2 { font-size: 1.4rem; margin: 0 0 12px; }
     p { margin: 0 0 16px; color: var(--muted); }
@@ -99,6 +99,12 @@
     ul.features strong { display: block; color: var(--fg); }
     footer { color: var(--muted); font-size: 0.9rem; border-top: 1px solid var(--line); }
     a { color: var(--accent); }
+    .sitenav { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 20px; font-size: 0.92rem; }
+    .sitenav a { color: var(--fg); text-decoration: none; font-weight: 600; }
+    .sitenav a:hover { color: var(--accent); }
+    .lang { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--card); }
+    .lang button { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 0.82rem; font-weight: 600; padding: 6px 10px; }
+    .lang button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
   /* Clickable things look clickable: pointer cursor, a visible hover, and a clear disabled state. */
   a[href],
   button,
@@ -165,6 +171,14 @@
 </head>
 <body>
   <main>
+    <nav class="sitenav" aria-label="Jobshell">
+      <a href="/" data-i18n="nav.home">← Jobshell home</a>
+      <div class="lang" role="group" aria-label="Language">
+        <button type="button" data-lang-set="it" aria-pressed="false">IT</button>
+        <button type="button" data-lang-set="en" aria-pressed="false">EN</button>
+        <button type="button" data-lang-set="es" aria-pressed="false">ES</button>
+      </div>
+    </nav>
     <header>
       <div class="brand"><img src="/icon.png" alt="" width="32" height="32"> Jobshell</div>
       <h1 data-i18n="home.h1">Find the jobs that match your CV.</h1>
@@ -199,6 +213,7 @@
       <p data-i18n="home.footer">Jobshell is released under the Apache-2.0 licence. <a href="https://github.com/micio86dev/jobshell">Source on GitHub</a>.</p>
     </footer>
   </main>
+  <script src="/i18n-extra.js"></script>
   <script src="/i18n.js"></script>
 </body>
 </html>

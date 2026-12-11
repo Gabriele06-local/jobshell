@@ -162,32 +162,95 @@
     }
   };
 
+  // Extra dictionaries (the landing page) register themselves before this script runs.
+  var EXTRA = window.JOBSHELL_I18N_EXTRA || {};
+  SUPPORTED.forEach(function (code) {
+    var extra = EXTRA[code] || {};
+    for (var key in extra) DICT[code][key] = extra[key];
+  });
+
+  var root = document.documentElement;
+  var STORAGE_KEY = "jobshell.lang";
+
+  function stored() {
+    try {
+      var value = window.localStorage.getItem(STORAGE_KEY);
+      return SUPPORTED.indexOf(value) !== -1 ? value : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // Order: the visitor's explicit choice, then the browser languages, then the page default
+  // (data-default-lang on <html>, English when absent).
   function pickLanguage() {
+    var chosen = stored();
+    if (chosen) return chosen;
     var tags = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language || "en"];
     for (var i = 0; i < tags.length; i++) {
       var code = String(tags[i]).slice(0, 2).toLowerCase();
       if (SUPPORTED.indexOf(code) !== -1) return code;
     }
-    return "en";
+    var fallback = root.getAttribute("data-default-lang");
+    return SUPPORTED.indexOf(fallback) !== -1 ? fallback : "en";
   }
 
   var lang = pickLanguage();
-  var dict = DICT[lang];
-  var root = document.documentElement;
-  root.lang = lang;
 
-  if (dict[root.getAttribute("data-title-key")]) {
-    document.title = dict[root.getAttribute("data-title-key")];
-  }
-  var description = document.querySelector('meta[name="description"]');
-  if (description && dict[root.getAttribute("data-description-key")]) {
-    description.setAttribute("content", dict[root.getAttribute("data-description-key")]);
+  function t(key) {
+    var dict = DICT[lang];
+    return dict[key] !== undefined ? dict[key] : (DICT.en[key] !== undefined ? DICT.en[key] : key);
   }
 
   // The dictionary is our own static text, never user input, so innerHTML is safe here.
-  var nodes = document.querySelectorAll("[data-i18n]");
-  for (var n = 0; n < nodes.length; n++) {
-    var value = dict[nodes[n].getAttribute("data-i18n")];
-    if (value !== undefined) nodes[n].innerHTML = value;
+  function apply() {
+    var dict = DICT[lang];
+    root.lang = lang;
+
+    if (dict[root.getAttribute("data-title-key")]) {
+      document.title = dict[root.getAttribute("data-title-key")];
+    }
+    var description = document.querySelector('meta[name="description"]');
+    if (description && dict[root.getAttribute("data-description-key")]) {
+      description.setAttribute("content", dict[root.getAttribute("data-description-key")]);
+    }
+
+    var nodes = document.querySelectorAll("[data-i18n]");
+    for (var n = 0; n < nodes.length; n++) {
+      var value = dict[nodes[n].getAttribute("data-i18n")];
+      if (value !== undefined) nodes[n].innerHTML = value;
+    }
+
+    // data-i18n-attr="placeholder:key; aria-label:key2" translates attributes.
+    var attrNodes = document.querySelectorAll("[data-i18n-attr]");
+    for (var a = 0; a < attrNodes.length; a++) {
+      attrNodes[a].getAttribute("data-i18n-attr").split(";").forEach(function (pair) {
+        var parts = pair.split(":");
+        var text = dict[(parts[1] || "").trim()];
+        if (text !== undefined) attrNodes[a].setAttribute(parts[0].trim(), text);
+      });
+    }
+
+    var buttons = document.querySelectorAll("[data-lang-set]");
+    for (var b = 0; b < buttons.length; b++) {
+      var active = buttons[b].getAttribute("data-lang-set") === lang;
+      buttons[b].setAttribute("aria-pressed", active ? "true" : "false");
+    }
   }
+
+  function setLanguage(code) {
+    if (SUPPORTED.indexOf(code) === -1) return;
+    lang = code;
+    try { window.localStorage.setItem(STORAGE_KEY, code); } catch (e) { /* private mode: the choice just is not remembered */ }
+    apply();
+    document.dispatchEvent(new CustomEvent("jobshell:lang", { detail: { lang: code } }));
+  }
+
+  document.addEventListener("click", function (event) {
+    var target = event.target.closest ? event.target.closest("[data-lang-set]") : null;
+    if (target) setLanguage(target.getAttribute("data-lang-set"));
+  });
+
+  window.JobshellI18n = { t: t, lang: function () { return lang; }, set: setLanguage };
+  apply();
 })();
