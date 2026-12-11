@@ -142,10 +142,19 @@ const json = (status, body) =>
     headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
   });
 
+// A malformed Origin (sandboxed iframes send the literal "null") is refused, never a 500.
+function sameHost(origin, url) {
+  try {
+    return new URL(origin).host === new URL(url).host;
+  } catch {
+    return false;
+  }
+}
+
 /** POST /api/waitlist */
 export async function handleJoin(request, env = {}, now = Date.now()) {
   const origin = request.headers.get('origin');
-  if (origin && new URL(origin).host !== new URL(request.url).host) return json(403, { error: 'forbidden' });
+  if (origin && !sameHost(origin, request.url)) return json(403, { error: 'forbidden' });
 
   const client = request.headers.get('cf-connecting-ip') ?? 'local';
   if (rateLimited(client, now)) return json(429, { error: 'rate_limited' });

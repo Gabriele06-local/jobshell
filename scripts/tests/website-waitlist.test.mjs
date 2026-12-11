@@ -62,6 +62,10 @@ test('cross-origin posts are refused and the rate limit kicks in', async () => {
   assert.equal(last.status, 429);
 });
 
+test('a malformed Origin header gets 403, not a crash', async () => {
+  assert.equal((await handleJoin(post(valid, { origin: 'null' }), {})).status, 403);
+});
+
 test('D1 store maps duplicates and builds stats without emails', async () => {
   const calls = [];
   const db = {
