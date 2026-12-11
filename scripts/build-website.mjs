@@ -20,19 +20,25 @@ await rm(target, { recursive: true, force: true });
 await mkdir(dirname(target), { recursive: true });
 await cp(source, target, { recursive: true });
 
-const textFiles = (await readdir(target)).filter((name) => /\.(html|js|css)$/.test(name));
+// The privacy contact: JOBSHELL_CONTACT_EMAIL at build time, otherwise the public issue tracker.
+const contactEmail = process.env.JOBSHELL_CONTACT_EMAIL ?? '';
+const contactHref = contactEmail ? `mailto:${contactEmail}` : 'https://github.com/micio86dev/jobshell/issues';
+if (!contactEmail) console.warn('JOBSHELL_CONTACT_EMAIL is not set: the privacy contact links to the GitHub issues page.');
+
+const textFiles = (await readdir(target, { recursive: true })).filter((name) => /\.(html|js|css)$/.test(name));
 let replaced = 0;
 for (const name of textFiles) {
   const path = join(target, name);
   const text = await readFile(path, 'utf8');
-  const next = text.replaceAll('__VERSION__', version);
+  const next = text.replaceAll('__VERSION__', version).replaceAll('__CONTACT_HREF__', contactHref);
   replaced += text.split('__VERSION__').length - 1;
   if (next !== text) await writeFile(path, next);
 }
 
 for (const name of textFiles) {
-  if ((await readFile(join(target, name), 'utf8')).includes('__VERSION__')) {
-    throw new Error(`a version placeholder was left in ${name}`);
+  const built = await readFile(join(target, name), 'utf8');
+  if (built.includes('__VERSION__') || built.includes('__CONTACT_HREF__')) {
+    throw new Error(`a placeholder was left in ${name}`);
   }
 }
 console.log(`website ${version}: ${replaced} placeholders in ${textFiles.length} files -> build/website`);

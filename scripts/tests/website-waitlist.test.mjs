@@ -1,0 +1,91 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { handleJoin, handleStats, validate, initials, resetRateLimit, createMemoryStore } from '../../functions/_lib/waitlist.js';
+
+const valid = { name: 'Mario Rossi', email: 'Mario@Example.com', role: 'developer', city: 'Roma', interests: ['ai', 'bogus'], consent: true };
+const post = (body, headers = {}) =>
+  new Request('https://jobshell.dev/api/waitlist', { method: 'POST', body: JSON.stringify(body), headers: { origin: 'https://jobshell.dev', 'cf-connecting-ip': '1.1.1.1', ...headers } });
+
+test.beforeEach(() => resetRateLimit());
+
+test('validate normalizes and rejects bad input', () => {
+  const ok = validate(valid);
+  assert.equal(ok.ok, true);
+  assert.equal(ok.value.email, 'mario@example.com');
+  assert.deepEqual(ok.value.interests, ['ai']);
+  assert.deepEqual(validate({ ...valid, email: 'nope' }).fields, { email: 'invalid' });
+  assert.deepEqual(validate({ ...valid, consent: false }).fields, { consent: 'required' });
+  assert.deepEqual(validate({ ...valid, role: 'x' }).fields, { role: 'required' });
+});
+
+test('initials never expose the full name', () => {
+  assert.equal(initials('Mario Rossi'), 'MR');
+  assert.equal(initials('anna'), 'A');
+});
+
+test('join stores, counts, and never leaks the email', async () => {
+  const before = await (await handleStats({})).json();
+  const res = await handleJoin(post({ ...valid, email: `a${Date.now()}@x.it` }), {});
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.stats.total, before.total + 1);
+  assert.equal(body.stats.demo, true);
+  assert.equal(body.stats.latest[0].initials, 'MR');
+  assert.equal(JSON.stringify(body).includes('@'), false);
+});
+
+test('duplicate email gets 409', async () => {
+  const email = `dup${Date.now()}@x.it`;
+  assert.equal((await handleJoin(post({ ...valid, email }), {})).status, 200);
+  const again = await handleJoin(post({ ...valid, email: email.toUpperCase() }), {});
+  assert.equal(again.status, 409);
+  assert.deepEqual(await again.json(), { error: 'duplicate' });
+});
+
+test('invalid email gets 400 with the field', async () => {
+  const res = await handleJoin(post({ ...valid, email: 'bad' }), {});
+  assert.equal(res.status, 400);
+  assert.deepEqual((await res.json()).fields, { email: 'invalid' });
+});
+
+test('honeypot looks like success but stores nothing', async () => {
+  const before = (await (await handleStats({})).json()).total;
+  const res = await handleJoin(post({ ...valid, email: 'bot@x.it', website: 'http://spam' }), {});
+  assert.equal(res.status, 200);
+  assert.equal((await (await handleStats({})).json()).total, before);
+});
+
+test('cross-origin posts are refused and the rate limit kicks in', async () => {
+  assert.equal((await handleJoin(post(valid, { origin: 'https://evil.example' }), {})).status, 403);
+  let last;
+  for (let i = 0; i < 6; i++) last = await handleJoin(post({ ...valid, email: `r${i}${Date.now()}@x.it` }), {});
+  assert.equal(last.status, 429);
+});
+
+test('D1 store maps duplicates and builds stats without emails', async () => {
+  const calls = [];
+  const db = {
+    prepare(sql) {
+      calls.push(sql);
+      return {
+        bind() { return this; },
+        async run() { return { meta: { changes: 0 } }; },
+        async first() { return { n: 3 }; },
+        async all() { return { results: sql.includes('GROUP BY') ? [{ role: 'developer', n: 3 }] : [{ name: 'Luca Bianchi', role: 'developer', city: '' }] }; },
+      };
+    },
+  };
+  assert.equal((await handleJoin(post(valid), { DB: db })).status, 409);
+  const stats = await (await handleStats({ DB: db })).json();
+  assert.equal(stats.demo, false);
+  assert.equal(stats.total, 3);
+  assert.equal(stats.byRole.developer, 3);
+  assert.equal(stats.latest[0].initials, 'LB');
+  assert.ok(!calls.some((s) => /SELECT[^;]*email/i.test(s)));
+});
+
+test('memory store is isolated per instance', async () => {
+  const a = createMemoryStore();
+  await a.add({ name: 'A B', email: 'a@b.it', role: 'other', city: '', interests: [], createdAt: '' });
+  assert.equal((await createMemoryStore().stats()).total, 0);
+});
