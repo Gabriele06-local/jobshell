@@ -107,7 +107,7 @@ checklist you tick only against output you observed.
 is read by any code path.** Credential-gated sources are recorded as blockers instead of
 being faked.
 
-Only four project variables exist, and every one of them is optional:
+Only five project variables exist, and every one of them is optional:
 
 | Variable | Read by | Effect when unset |
 | --- | --- | --- |
@@ -115,6 +115,7 @@ Only four project variables exist, and every one of them is optional:
 | `JOBSHELL_REAL_LOGGED_IN_SELECTOR` | same | same; both are required together |
 | `JOBSHELL_AGENT_BROWSER_BIN` | `poc/runtime-bench/src/adapters/agent-browser.ts` | defaults to the binary inside `poc/agent-browser-probe` |
 | `JOBSHELL_RUST_TOOLCHAIN` | `scripts/cargo.sh` | defaults to `1.98.1-aarch64-apple-darwin` |
+| `JOBSHELL_CONTACT_EMAIL` | `scripts/build-website.mjs` | the privacy/cancellation link in the landing FAQ points at the GitHub issues page |
 
 The variables `scripts/env.sh` exports (`CARGO_TARGET_DIR`, `PLAYWRIGHT_BROWSERS_PATH`,
 `npm_config_store_dir`, `PNPM_HOME`, `TMPDIR`) are artifact placement, not configuration.
@@ -123,6 +124,7 @@ The variables `scripts/env.sh` exports (`CARGO_TARGET_DIR`, `PLAYWRIGHT_BROWSERS
 
 | Command | What it does |
 | --- | --- |
+| `make test-website` | the landing site's 11 offline waitlist tests, then the local build (no services, no keys) |
 | `make test` | 65 TypeScript tests, 14 Rust tests, 102 agent tests, 5 typechecks, and the UI↔Rust wiring check |
 | `make wiring` | fails if the Vue UI calls a command `generate_handler!` does not register |
 | `make bench` | the four browser-runtime adapters, 3 runs each, RAM and CPU |
@@ -166,7 +168,11 @@ permission — including every CI runner.
 | `poc/runtime-bench/` | benchmark harness, four adapters, offline fixture site, robots parser |
 | `poc/session-poc/` | session protocol, crash recovery, soak, Rust core, Tauri shell, Vue UI |
 | `poc/chrome-connect/`, `poc/api-probe/`, `poc/agent-browser-probe/` | the smaller probes |
-| `scripts/` | `env.sh`, `cargo.sh`, `make-dmg.sh`, the checks, env capture |
+| `scripts/` | `env.sh`, `cargo.sh`, `make-dmg.sh`, the checks, env capture, `dev-website.mjs`, `deploy-website.sh`, `tests/` |
+| `website/` | the public site: landing `/`, app home `/app/`, i18n, `landing.css`, `landing.js`, `_headers` |
+| `functions/` | the waitlist Pages Functions: `_lib/waitlist.js`, `api/waitlist/index.js`, `api/waitlist/stats.js` |
+| `migrations/` | `0001_waitlist.sql`, the D1 schema for the waitlist |
+| `build/website/` | the built site that `wrangler pages deploy` publishes |
 | `docs/phase-0/` | the fifteen feasibility reports `01`–`15`, the testing guide `16`, and the index `00`, in reading order |
 | `evidence/` | measured artifacts: `run/<timestamp>/` per run, `summary/` committed excerpts, `INDEX.md` the claim map |
 | `odd/tasks/` | the Phase 0 feature document: specs, tasks, and the log with every blocker |

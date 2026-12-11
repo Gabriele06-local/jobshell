@@ -11,10 +11,10 @@ ROOT  := $(shell pwd)
 # scatter one run across several timestamped directories.
 OUT   := $(ROOT)/evidence/run/$(shell date -u +%Y%m%dT%H%M%SZ)
 
-.PHONY: leads-eval test test-ts test-rs typecheck wiring agent-test ui-test smoke agent agent-bridge agent-mcp bench probe persistence crash soak chrome spike desktop dmg phase0 clean clean-deps
+.PHONY: leads-eval test test-ts test-rs typecheck wiring agent-test ui-test test-website smoke agent agent-bridge agent-mcp bench probe persistence crash soak chrome spike desktop dmg phase0 clean clean-deps
 
 # Every check, in the order a change should pass them. `lint` needs the root install (`pnpm install`).
-test: test-ts test-rs typecheck wiring agent-test ui-test lint clippy
+test: test-ts test-rs typecheck wiring agent-test ui-test lint clippy test-website
 
 test-ts:
 	cd poc/runtime-bench && set -a && . ../../scripts/env.sh && set +a && \
@@ -58,6 +58,11 @@ wiring:
 ui-test:
 	cd poc/session-poc/ui && set -a && . ../../../scripts/env.sh && set +a && \
 		npx vitest run
+
+# The landing site and its waitlist API: offline tests, then the local build, no services or keys.
+test-website:
+	node --test "scripts/tests/*.test.mjs"
+	node scripts/build-website.mjs
 
 # Offline smoke: the agent, the UI and the desktop core, with no network and no API keys.
 # The live part is `make dev` followed by a manual run from the app (see docs/SMOKE.md).
