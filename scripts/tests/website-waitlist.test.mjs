@@ -66,6 +66,12 @@ test('a malformed Origin header gets 403, not a crash', async () => {
   assert.equal((await handleJoin(post(valid, { origin: 'null' }), {})).status, 403);
 });
 
+test('oversized bodies get 413 too_large', async () => {
+  const res = await handleJoin(post({ ...valid, name: 'A'.repeat(5000), email: `big${Date.now()}@x.it` }), {});
+  assert.equal(res.status, 413);
+  assert.deepEqual(await res.json(), { error: 'too_large' });
+});
+
 test('D1 store maps duplicates and builds stats without emails', async () => {
   const calls = [];
   const db = {
